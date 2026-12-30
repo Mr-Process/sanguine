@@ -1,0 +1,33 @@
+// Copyright (c) 2026 NovaTerra Ventures LLC
+// SPDX-License-Identifier: MIT
+
+namespace blood_asi_cli
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let args: Vec<str> = std.os.args()
+    if args.len() == 0u64 {
+        std.sys.Stdio.write_out("usage: blood_asi usage <usage.jsonl> | passk <n> <c> <k>\n")?
+        return
+    }
+    if args[0] == "passk" {
+        if args.len() != 4u64 { std.sys.Stdio.write_out("passk needs n c k\n")?; return }
+        let n: u64 = std.num.parse_u64(args[1]) ?? 0u64
+        let c: u64 = std.num.parse_u64(args[2]) ?? 0u64
+        let k: u64 = std.num.parse_u64(args[3]) ?? 0u64
+        std.sys.Stdio.write_out("pass@$k (n=$n, c=$c) = ${blood_asi.pass_at_k(n, c, k)}\n")?
+        return
+    }
+    let path: str = if args.len() > 1u64 { args[1] } else { "usage.jsonl" }
+    let text: str = std.sys.Fs.read_text(path) ?? {
+        std.sys.Stdio.write_out("cannot read $path\n")?
+        return
+    }
+    let tot: blood_asi.UsageTotals = blood_asi.usage_of(text)
+    if tot.calls == 0u64 {
+        std.sys.Stdio.write_out("0 calls in $path\n")?
+        return
+    }
+    let mean_ms: f64 = tot.total_latency_ms / tot.calls.to_f64()
+    std.sys.Stdio.write_out("calls=${tot.calls} prompt_tokens=${tot.prompt_tokens} completion_tokens=${tot.completion_tokens} tokens=${tot.tokens} mean_ms=$mean_ms max_ms=${tot.max_latency_ms}\n")?
+}
+
