@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220" viewBox="0 0 1200 220" role="img" aria-label="sanguine">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1224"/>
+      <stop offset="1" stop-color="#16223b"/>
+    </linearGradient>
+    <clipPath id="clip"><rect width="1200" height="220" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="220" fill="url(#bg)"/>
+    <g opacity="0.3" stroke="#334155" stroke-width="1"><path d="M760 20 V210"/><path d="M820 20 V210"/><path d="M880 20 V210"/><path d="M940 20 V210"/><path d="M1000 20 V210"/><path d="M1060 20 V210"/><path d="M1120 20 V210"/><path d="M1180 20 V210"/><path d="M760 40 H1200"/><path d="M760 70 H1200"/><path d="M760 100 H1200"/><path d="M760 130 H1200"/><path d="M760 160 H1200"/><path d="M760 190 H1200"/></g><path d="M760 190 C860 186 930 150 1000 104 C1060 64 1120 48 1200 40" fill="none" stroke="#facc15" stroke-width="5" opacity="0.75"/>
+    <g transform="translate(48,54)">
+      <g transform="scale(1.0)">
+  <rect width="112" height="112" rx="26" fill="#0f172a"/>
+  <path d="M20 84 C40 84 48 72 56 58 C64 44 74 30 92 26"
+    fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="20" cy="84" r="5" fill="#fde047"/>
+  <circle cx="56" cy="58" r="5" fill="#fde047"/>
+  <circle cx="92" cy="26" r="5" fill="#fde047"/>
+  <path d="M20 94 H94" stroke="#475569" stroke-width="3"/>
+  <path d="M20 94 V20" stroke="#475569" stroke-width="3"/>
+</g>
+    </g>
+    <text x="196" y="112" fill="#ffffff" font-size="66" font-weight="700" font-family="Menlo, Monaco, Consolas, monospace">sanguine</text>
+    <text x="200" y="158" fill="#fde047" font-size="25" font-family="Menlo, Monaco, Consolas, monospace">Measure what a model can reach.</text>
+    <text x="1152" y="196" text-anchor="end" fill="#fde047" font-size="16" font-family="Menlo, Monaco, Consolas, monospace" opacity="0.85">Blood 0.0.26 · v0.1.0 · MIT</text>
+  </g>
+</svg>

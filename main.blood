@@ -1,0 +1,148 @@
+// Copyright (c) 2026 NovaTerra Ventures LLC
+// SPDX-License-Identifier: MIT
+
+namespace blood_asi
+
+/// Unbiased pass@k estimate from n samples with c correct (Chen et al., 2021).
+/// Same estimator as asi_pathways/exp1_scaling.py:233-237. Uses the multiplicative
+/// form so large binomials never overflow a u64.
+pub fn pass_at_k(n: u64, c: u64, k: u64) -> f64 {
+    if k == 0u64 { return 0.0 }
+    if c > n { return 1.0 }
+    if n - c < k { return 1.0 }
+    let miss: f64 = 1.0
+    for i in 0..k {
+        let num: f64 = (n - c - i).to_f64()
+        let den: f64 = (n - i).to_f64()
+        miss = miss * (num / den)
+    }
+    1.0 - miss
+}
+
+/// k values exp1 reports: 1, 2, 4, ... <= samples.
+pub fn k_values(samples: u64) -> Vec<u64> {
+    let out: Vec<u64> = Vec.new()
+    let k: u64 = 1
+    while k <= samples {
+        out.push(k)
+        k = k * 2
+    }
+    out
+}
+
+/// Aggregate one asi-pathways run from its usage.jsonl.
+/// Returns (calls, prompt_tokens, completion_tokens, tokens, total_latency_ms, max_latency_ms).
+@derive(std.Show)
+pub struct UsageTotals {
+    calls: u64,
+    prompt_tokens: u64,
+    completion_tokens: u64,
+    tokens: u64,
+    total_latency_ms: f64,
+    max_latency_ms: f64,
+}
+
+pub fn summarize_usage(text: str) -> UsageTotals fails { std.json.Bad } {
+    let tot = UsageTotals {
+        calls: 0u64,
+        prompt_tokens: 0u64,
+        completion_tokens: 0u64,
+        tokens: 0u64,
+        total_latency_ms: 0.0,
+        max_latency_ms: 0.0,
+    }
+    for line in std.text.split(text, "\n") {
+        let trimmed: str = line.trim()
+        if trimmed.len() == 0u64 { continue }
+        let c: std.json.Cursor = std.json.Cursor.new(trimmed)
+        tot.calls = tot.calls + 1u64
+        tot.prompt_tokens = tot.prompt_tokens + c.u64_or("prompt_tokens", 0u64)?
+        tot.completion_tokens = tot.completion_tokens + c.u64_or("completion_tokens", 0u64)?
+        tot.tokens = tot.tokens + c.u64_or("tokens", 0u64)?
+        let lat: f64 = c.f64_or("latency_ms", 0.0)?
+        tot.total_latency_ms = tot.total_latency_ms + lat
+        if lat > tot.max_latency_ms { tot.max_latency_ms = lat }
+    }
+    tot
+}
+
+fn usage_of(text: str) -> UsageTotals {
+    let t: UsageTotals = summarize_usage(text) ?? UsageTotals {
+        calls: 0u64, prompt_tokens: 0u64, completion_tokens: 0u64,
+        tokens: 0u64, total_latency_ms: 0.0, max_latency_ms: 0.0,
+    }
+    t
+}
+
+fn usage_line(prompt_tokens: u64, completion_tokens: u64, latency_ms: f64) -> str {
+    let tokens: u64 = prompt_tokens + completion_tokens
+    "{\"prompt_tokens\": $prompt_tokens, \"completion_tokens\": $completion_tokens, \"tokens\": $tokens, \"latency_ms\": $latency_ms}"
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let args: Vec<str> = std.os.args()
+    if args.len() == 0u64 {
+        std.sys.Stdio.write_out("usage: blood_asi usage <usage.jsonl> | passk <n> <c> <k>\n")?
+        return
+    }
+    if args[0] == "passk" {
+        if args.len() != 4u64 { std.sys.Stdio.write_out("passk needs n c k\n")?; return }
+        let n: u64 = std.num.parse_u64(args[1]) ?? 0u64
+        let c: u64 = std.num.parse_u64(args[2]) ?? 0u64
+        let k: u64 = std.num.parse_u64(args[3]) ?? 0u64
+        std.sys.Stdio.write_out("pass@$k (n=$n, c=$c) = ${pass_at_k(n, c, k)}\n")?
+        return
+    }
+    let path: str = if args.len() > 1u64 { args[1] } else { "usage.jsonl" }
+    let text: str = std.sys.Fs.read_text(path) ?? {
+        std.sys.Stdio.write_out("cannot read $path\n")?
+        return
+    }
+    let tot: UsageTotals = usage_of(text)
+    if tot.calls == 0u64 {
+        std.sys.Stdio.write_out("0 calls in $path\n")?
+        return
+    }
+    let mean_ms: f64 = tot.total_latency_ms / tot.calls.to_f64()
+    std.sys.Stdio.write_out("calls=${tot.calls} prompt_tokens=${tot.prompt_tokens} completion_tokens=${tot.completion_tokens} tokens=${tot.tokens} mean_ms=$mean_ms max_ms=${tot.max_latency_ms}\n")?
+}
+
+test "pass@k matches the Chen et al. estimator" {
+    // n=4, c=1, k=1 -> 1/4
+    assert (pass_at_k(4u64, 1u64, 1u64) - 0.25) < 0.000001
+    // n=4, c=1, k=2 -> 1 - C(3,2)/C(4,2) = 0.5
+    assert (pass_at_k(4u64, 1u64, 2u64) - 0.5) < 0.000001
+    // n=4, c=1, k=4 -> c>=1, n-c=3 < k -> 1.0
+    assert pass_at_k(4u64, 1u64, 4u64) == 1.0
+    // n=16, c=0, any k -> 0.0
+    assert pass_at_k(16u64, 0u64, 4u64) == 0.0
+    // c == n -> 1.0
+    assert pass_at_k(5u64, 5u64, 5u64) == 1.0
+}
+
+test "k_values is 1,2,4,... <= samples" {
+    let ks: Vec<u64> = k_values(16u64)
+    assert ks.len() == 5u64
+    assert ks[0] == 1u64 && ks[4] == 16u64
+    assert k_values(1u64).len() == 1u64
+}
+
+test "usage summary adds rows and finds the slowest call" {
+    let text: str = usage_line(10u64, 5u64, 100.0).clone()
+    text.push("\n")
+    text.push(usage_line(20u64, 7u64, 300.0))
+    text.push("\n")
+    let tot: UsageTotals = usage_of(text)
+    assert tot.calls == 2u64
+    assert tot.prompt_tokens == 30u64
+    assert tot.completion_tokens == 12u64
+    assert tot.tokens == 42u64
+    assert tot.max_latency_ms == 300.0
+    assert tot.total_latency_ms == 400.0
+}
+
+test "empty input is zero calls" {
+    let tot: UsageTotals = usage_of("\n\n")
+    assert tot.calls == 0u64
+    assert tot.tokens == 0u64
+}
